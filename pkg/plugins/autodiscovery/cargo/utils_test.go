@@ -1,6 +1,8 @@
 package cargo
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -145,4 +147,28 @@ func TestGetCrateMetadata(t *testing.T) {
 			assert.ElementsMatch(t, metadata.WorkspaceMembers, tt.expectedMetadata.WorkspaceMembers)
 		})
 	}
+}
+
+func TestGetCrateMetadataRenamedAndPathDependencies(t *testing.T) {
+	dir := t.TempDir()
+	manifest := `[package]
+name = "renamed"
+version = "0.1.0"
+
+[dependencies]
+lasso = { package = "lasso2", version = "0.8" }
+local = { version = "=1.0.0", path = "../local" }
+serde = "1.0.0"
+`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "Cargo.toml"), []byte(manifest), 0o600))
+
+	crate, err := getCrateMetadata(dir)
+	require.NoError(t, err)
+
+	assert.ElementsMatch(t, []crateDependency{
+		{Name: "lasso", Package: "lasso2", Version: "0.8"},
+		{Name: "serde", Version: "1.0.0", Inlined: true},
+	}, crate.Dependencies)
+	assert.Equal(t, "lasso2", crateDependency{Name: "lasso", Package: "lasso2"}.PackageName())
+	assert.Equal(t, "serde", crateDependency{Name: "serde"}.PackageName())
 }

@@ -21,7 +21,10 @@ var (
 )
 
 type crateDependency struct {
-	Name     string
+	// Name is the dependency key in Cargo.toml.
+	Name string
+	// Package is the published crate name of a renamed dependency, empty otherwise.
+	Package  string
 	Registry string
 	Version  string
 	Inlined  bool
@@ -121,6 +124,7 @@ func (c Cargo) generateManifest(
 		ActionID                   string
 		ManifestName               string
 		DependencyName             string
+		PackageName                string
 		SourceID                   string
 		SourceName                 string
 		SourceVersionFilterKind    string
@@ -149,6 +153,7 @@ func (c Cargo) generateManifest(
 		ActionID:                   c.actionID,
 		ManifestName:               manifestName,
 		DependencyName:             dependency.Name,
+		PackageName:                dependency.PackageName(),
 		SourceID:                   dependency.Name,
 		SourceName:                 fmt.Sprintf("Get latest %q crate version", dependency.Name),
 		SourceVersionFilterKind:    sourceVersionFilterKind,
@@ -313,4 +318,12 @@ func daselGetChain(keys ...string) string {
 		parts[i] = fmt.Sprintf("get(%q)", key)
 	}
 	return strings.Join(parts, ".")
+}
+
+// PackageName returns the published crate name of the dependency.
+func (d crateDependency) PackageName() string {
+	if d.Package != "" {
+		return d.Package
+	}
+	return d.Name
 }

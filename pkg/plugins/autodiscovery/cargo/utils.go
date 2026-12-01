@@ -68,6 +68,14 @@ func getDependencies(fc *dasel.FileContent, dependencyType string) ([]crateDepen
 		cd := crateDependency{
 			Name: pkg,
 		}
+		// A path dependency builds from the local directory, even when it also sets a version for publishing.
+		if _, err := fc.DaselNode.Query(fmt.Sprintf(".%s.%s.path", dependencyType, pkg)); err == nil {
+			continue
+		}
+		// A renamed dependency, such as `foo = { package = "bar" }`, is published as "bar".
+		if pkgName, err := fc.DaselNode.Query(fmt.Sprintf(".%s.%s.package", dependencyType, pkg)); err == nil && pkgName != nil {
+			cd.Package = pkgName.String()
+		}
 		version, err := fc.DaselNode.Query(fmt.Sprintf(".%s.%s.version", dependencyType, pkg))
 		if err != nil {
 			// Cargo dependency has not been defined using a version
@@ -76,12 +84,6 @@ func getDependencies(fc *dasel.FileContent, dependencyType string) ([]crateDepen
 				// TODO: handle Git dependencies
 				continue
 			}
-			// It could have been defined using a path to a local directory
-			if _, err = fc.DaselNode.Query(fmt.Sprintf(".%s.%s.path", dependencyType, pkg)); err == nil {
-				// TODO: Handle Path dependencies
-				continue
-			}
-
 			version, err := fc.DaselNode.Query(fmt.Sprintf(".%s.%s", dependencyType, pkg))
 			if err != nil {
 				continue
