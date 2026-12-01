@@ -15,6 +15,7 @@ sources:
     kind: 'cargopackage'
     spec:
       package: '{{ .DependencyName }}'
+{{- template "age" .SourceAge }}
       versionfilter:
         kind: '{{ .SourceVersionFilterKind }}'
         pattern: '{{ .SourceVersionFilterPattern }}'

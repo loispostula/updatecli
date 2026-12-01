@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/updatecli/updatecli/pkg/core/log"
+	"github.com/updatecli/updatecli/pkg/plugins/utils/age"
 	"github.com/updatecli/updatecli/pkg/plugins/utils/cargo"
 	"github.com/updatecli/updatecli/pkg/plugins/utils/version"
 )
@@ -69,6 +70,27 @@ type Spec struct {
 	//   ```
 	//
 	VersionFilter version.Filter `yaml:",omitempty"`
+	// "age" defines the minimum or maximum age of a release to be considered valid.
+	//
+	// default:
+	//   ```
+	//   age:
+	//     minimum: 7d
+	//   ```
+	//
+	// remark:
+	//   * it accepts a duration string, such as "24h", "7d", "3w" or "1y".
+	//   * it is propagated to the generated cargopackage sources.
+	//   * the default keeps Updatecli from suggesting a crate version published less than
+	//     seven days ago. An empty "age: {}" disables it.
+	//   * the default doesn't apply to crates from a registry listed in "registries", as
+	//     private registries may not report the release dates an age filter needs. On a
+	//     registry reporting none, an explicit "age" makes the generated sources skip.
+	//   * a version lower than the one declared in "Cargo.toml" is never suggested. While
+	//     every newer release is too recent, the update is skipped. Set "allowdowngrade" to
+	//     true to fall back to the newest release old enough instead.
+	//
+	Age *age.AutodiscoverySpec `yaml:",omitempty"`
 }
 
 // Cargo struct holds all information needed to generate cargo manifest.
@@ -87,6 +109,11 @@ type Cargo struct {
 	cargoAvailable bool
 	// cargoUpgradeAvailable tells if `cargo upgrade` (from cargo-edits) is available
 	cargoUpgradeAvailable bool
+	// ageFilter holds the release age filter to propagate to generated manifests, and whether
+	// it may make an update lower the version in use.
+	ageFilter age.AutodiscoverySpec
+	// defaultAge tells if ageFilter is the default one, which doesn't apply to private registries.
+	defaultAge bool
 }
 
 // New return a new valid Cargo object.
@@ -106,6 +133,19 @@ func New(spec interface{}, rootDir, scmID, actionID string) (Cargo, error) {
 	// Validate only rules
 	if err := s.Only.Validate(); err != nil {
 		return Cargo{}, fmt.Errorf("invalid only spec: %w", err)
+	}
+
+	// By default, wait for a release to be old enough before suggesting it
+	releaseAge := age.Spec{Minimum: defaultMinimumReleaseAge}
+	defaultAge := true
+	// "age: {}" disables the default, while "allowdowngrade" alone keeps it
+	if s.Age != nil && (!s.Age.Spec.IsZero() || s.Age.AllowDowngrade == nil) {
+		releaseAge = s.Age.Spec
+		defaultAge = false
+	}
+
+	if err := releaseAge.Validate(); err != nil {
+		return Cargo{}, fmt.Errorf("wrong age spec: %w", err)
 	}
 
 	dir := rootDir
@@ -138,8 +178,18 @@ func New(spec interface{}, rootDir, scmID, actionID string) (Cargo, error) {
 		versionFilter:         newFilter,
 		cargoAvailable:        isCargoAvailable(),
 		cargoUpgradeAvailable: isCargoUpgradeAvailable(),
+		ageFilter:             age.AutodiscoverySpec{Spec: releaseAge, AllowDowngrade: allowDowngrade(s.Age)},
+		defaultAge:            defaultAge,
 	}, nil
 
+}
+
+// allowDowngrade returns the "allowdowngrade" setting of releaseAge, if any.
+func allowDowngrade(releaseAge *age.AutodiscoverySpec) *bool {
+	if releaseAge == nil {
+		return nil
+	}
+	return releaseAge.AllowDowngrade
 }
 
 func (c Cargo) DiscoverManifests() ([][]byte, error) {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/updatecli/updatecli/pkg/plugins/utils/age"
 )
 
 func TestDiscoverManifests(t *testing.T) {
@@ -1552,8 +1553,9 @@ targets:
 	for _, tt := range testdata {
 
 		t.Run(tt.name, func(t *testing.T) {
+			// The default age is covered by age_test.go
 			c, err := New(
-				Spec{}, tt.rootDir, tt.expectedScmID, tt.expectedActionID)
+				Spec{Age: &age.AutodiscoverySpec{}}, tt.rootDir, tt.expectedScmID, tt.expectedActionID)
 
 			c.cargoAvailable = tt.cargoAvailable
 			c.cargoUpgradeAvailable = tt.cargoUpgradeAvailable
