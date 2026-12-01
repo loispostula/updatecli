@@ -58,6 +58,8 @@ func (e *Engine) Run(ctx context.Context) (err error) {
 			pipeline.Report.Err = err.Error()
 		} else if reason := e.waitingTrack(ctx, pipeline, pendingUpdates); reason != "" {
 			skipWaitingPipeline(pipeline, reason)
+		} else if reason := postCommandSkipReason(pipeline); reason != "" {
+			skipPostCommandPipeline(pipeline, reason)
 		} else {
 			err = pipeline.Run(ctx)
 		}

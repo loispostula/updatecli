@@ -20,8 +20,8 @@ func (CrawlersConfig) JSONSchema() *jschema.Schema {
 	return schema
 }
 
-// appendVariantSpecToCrawlerSchemas adds the settings shared by every crawler, such as "tracks",
-// to each crawler schema, except the WASM plugin one.
+// appendVariantSpecToCrawlerSchemas adds the settings shared by every crawler to each crawler schema:
+// "postcommand" to all of them, and the variant settings, such as "tracks", to all but the WASM plugin one.
 func appendVariantSpecToCrawlerSchemas(schema *jschema.Schema) {
 	if schema == nil || schema.Properties == nil {
 		return
@@ -39,7 +39,15 @@ func appendVariantSpecToCrawlerSchemas(schema *jschema.Schema) {
 		tracks.Items.Properties.Delete(ageKey)
 	}
 
+	postCommandSchema := jsonschema.AppendMapToJsonSchema(PostCommandSpec{}, nil)
+
 	for pair := schema.Properties.Oldest(); pair != nil; pair = pair.Next() {
+		if pair.Value != nil && pair.Value.Properties != nil && postCommandSchema != nil && postCommandSchema.Properties != nil {
+			for postPair := postCommandSchema.Properties.Oldest(); postPair != nil; postPair = postPair.Next() {
+				pair.Value.Properties.Set(postPair.Key, postPair.Value)
+			}
+		}
+
 		if pair.Key == pluginCrawlerKind || strings.HasSuffix(pair.Key, ".wasm") {
 			continue
 		}

@@ -71,6 +71,7 @@ func (e *Engine) OrderPipelines() error {
 	}
 
 	addGateDependencies(e.Pipelines, successors, indegree)
+	addPostCommandDependencies(e.Pipelines, successors, indegree)
 
 	ready := make([]int, 0, len(nodes))
 	for i := range nodes {
