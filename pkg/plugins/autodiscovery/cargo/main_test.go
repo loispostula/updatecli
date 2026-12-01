@@ -794,7 +794,7 @@ sources:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.dependencies").get("anyhow")'
+      key: 'get("workspace").get("dependencies").get("anyhow")'
       engine: 'dasel'
 conditions:
   anyhow:
@@ -809,7 +809,7 @@ targets:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.dependencies").get("anyhow")'
+      key: 'get("workspace").get("dependencies").get("anyhow")'
       engine: 'dasel'
     sourceid: 'anyhow'
 `, `name: 'deps(cargo): bump workspace build dependency "built"'
@@ -827,7 +827,7 @@ sources:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.build-dependencies").get("built")'
+      key: 'get("workspace").get("build-dependencies").get("built")'
       engine: 'dasel'
 conditions:
   built:
@@ -842,7 +842,7 @@ targets:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.build-dependencies").get("built")'
+      key: 'get("workspace").get("build-dependencies").get("built")'
       engine: 'dasel'
     sourceid: 'built'
 `,
@@ -934,7 +934,7 @@ sources:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.dependencies").get("anyhow")'
+      key: 'get("workspace").get("dependencies").get("anyhow")'
       engine: 'dasel'
 conditions:
   anyhow:
@@ -949,7 +949,7 @@ targets:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.dependencies").get("anyhow")'
+      key: 'get("workspace").get("dependencies").get("anyhow")'
       engine: 'dasel'
     sourceid: 'anyhow'
 `, `name: 'deps(cargo): bump workspace build dependency "built"'
@@ -967,7 +967,7 @@ sources:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.build-dependencies").get("built")'
+      key: 'get("workspace").get("build-dependencies").get("built")'
       engine: 'dasel'
 conditions:
   built:
@@ -982,7 +982,7 @@ targets:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.build-dependencies").get("built")'
+      key: 'get("workspace").get("build-dependencies").get("built")'
       engine: 'dasel'
     sourceid: 'built'
 `,
@@ -1073,7 +1073,7 @@ sources:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.dependencies").get("anyhow")'
+      key: 'get("workspace").get("dependencies").get("anyhow")'
       engine: 'dasel'
 conditions:
   anyhow:
@@ -1114,7 +1114,7 @@ sources:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.build-dependencies").get("built")'
+      key: 'get("workspace").get("build-dependencies").get("built")'
       engine: 'dasel'
 conditions:
   built:
@@ -1251,7 +1251,7 @@ sources:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.dependencies").get("anyhow")'
+      key: 'get("workspace").get("dependencies").get("anyhow")'
       engine: 'dasel'
 conditions:
   anyhow:
@@ -1266,7 +1266,7 @@ targets:
     kind: 'toml'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.dependencies").get("anyhow")'
+      key: 'get("workspace").get("dependencies").get("anyhow")'
       engine: 'dasel'
     sourceid: 'anyhow'
   lockfile:
@@ -1418,7 +1418,7 @@ sources:
     scmid: 'git'
     spec:
       file: 'Cargo.toml'
-      key: 'get("workspace.dependencies").get("anyhow")'
+      key: 'get("workspace").get("dependencies").get("anyhow")'
       engine: 'dasel'
 conditions:
   anyhow:

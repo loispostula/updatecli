@@ -6,6 +6,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strings"
 	"text/template"
 
 	"github.com/updatecli/updatecli/pkg/plugins/utils/cargo"
@@ -53,23 +54,16 @@ func (c Cargo) generateManifest(
 		log.Errorln(err)
 		return manifest, err
 	}
-	var existingSourceKey string
+	// dependencyType may be a dotted table, such as "workspace.dependencies", which dasel must read as nested keys.
+	dependencyKey := daselGetChain(append(strings.Split(dependencyType, "."), dependency.Name)...)
+
+	existingSourceKey := dependencyKey + ".version"
+	ConditionQuery := fmt.Sprintf("%s.(?:-=%q).version", daselGetChain(strings.Split(dependencyType, ".")...), dependency.Name)
+	TargetKey := dependencyKey + ".version"
 	if dependency.Inlined {
-		existingSourceKey = fmt.Sprintf("get(%q).get(%q)", dependencyType, dependency.Name)
-	} else {
-		existingSourceKey = fmt.Sprintf("get(%q).get(%q).version", dependencyType, dependency.Name)
-	}
-	var ConditionQuery string
-	if dependency.Inlined {
-		ConditionQuery = fmt.Sprintf("get(%q).(?:-=%q)", dependencyType, dependency.Name)
-	} else {
-		ConditionQuery = fmt.Sprintf("get(%q).(?:-=%q).version", dependencyType, dependency.Name)
-	}
-	var TargetKey string
-	if dependency.Inlined {
-		TargetKey = fmt.Sprintf("get(%q).get(%q)", dependencyType, dependency.Name)
-	} else {
-		TargetKey = fmt.Sprintf("get(%q).get(%q).version", dependencyType, dependency.Name)
+		existingSourceKey = dependencyKey
+		ConditionQuery = fmt.Sprintf("%s.(?:-=%q)", daselGetChain(strings.Split(dependencyType, ".")...), dependency.Name)
+		TargetKey = dependencyKey
 	}
 	var Registry cargo.Registry
 	if dependency.Registry != "" {
@@ -310,4 +304,13 @@ func (c Cargo) processDependencies(
 		}
 		*manifests = append(*manifests, manifest.Bytes())
 	}
+}
+
+// daselGetChain returns the dasel selector reading the nested keys, such as `get("workspace").get("dependencies")`.
+func daselGetChain(keys ...string) string {
+	parts := make([]string, len(keys))
+	for i, key := range keys {
+		parts[i] = fmt.Sprintf("get(%q)", key)
+	}
+	return strings.Join(parts, ".")
 }
