@@ -2,10 +2,12 @@ package cargopackage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/updatecli/updatecli/pkg/core/log"
 	"github.com/updatecli/updatecli/pkg/core/result"
+	"github.com/updatecli/updatecli/pkg/plugins/utils/age"
 	"github.com/updatecli/updatecli/pkg/plugins/utils/pathresolver"
 )
 
@@ -26,6 +28,16 @@ func (cp CargoPackage) Source(ctx context.Context, pathResolver pathresolver.Res
 
 	version, _, err := cp.getVersions(ctx)
 	if err != nil {
+		/*
+			Every published version is still cooling down, which is an expected state of
+			the age filter rather than a failure, so the source is skipped instead.
+		*/
+		if errors.Is(err, age.ErrNoVersionMatchingAge) {
+			resultSource.Result = result.SKIPPED
+			resultSource.Description = fmt.Sprintf("skipping the cargo package %q: %s", cp.spec.Package, err)
+			return nil
+		}
+
 		return fmt.Errorf("get cargo packages versions: %w", err)
 	}
 
