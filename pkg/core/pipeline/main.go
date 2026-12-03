@@ -52,6 +52,9 @@ type Pipeline struct {
 	// Gate orders this pipeline against the other pipelines generated from the same autodiscovery "tracks".
 	// It's nil for every other pipeline.
 	Gate *Gate
+	// PostCommandOf lists the pipelines an autodiscovery "postcommand" pipeline runs after.
+	// It's nil for every other pipeline.
+	PostCommandOf []*Pipeline
 	// SourceCache is a shared in-memory cache for source execution results,
 	// injected by the engine before the pipeline runs.
 	SourceCache *cache.SourceCache

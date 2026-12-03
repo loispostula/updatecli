@@ -71,9 +71,10 @@ type Crawler interface {
 }
 
 type crawlerEntry struct {
-	kind    string
-	crawler Crawler
-	variant Variant
+	kind        string
+	crawler     Crawler
+	variant     Variant
+	postCommand any
 }
 
 // CrawlerResult holds the output of a single crawler run.
@@ -82,6 +83,8 @@ type CrawlerResult struct {
 	Manifests [][]byte
 	// Variant describes the group and track covered by this crawler run.
 	Variant Variant
+	// PostCommand is the "shell" target spec run after the pipelines generated from Manifests, nil when unset.
+	PostCommand any
 }
 
 type AutoDiscovery struct {
@@ -329,7 +332,13 @@ func New(spec Config, workDir string) (*AutoDiscovery, error) {
 			continue
 		}
 		if f, ok := crawlerFuncMap()[kind]; ok {
-			variants, err := expandCrawlerSpec(kind, g.spec.Crawlers[pluginName], g.spec.GroupBy)
+			crawlerSpec, postCommand, err := popPostCommand(g.spec.Crawlers[pluginName])
+			if err != nil {
+				errs = append(errs, fmt.Errorf("%s - %s", pluginName, err))
+				continue
+			}
+
+			variants, err := expandCrawlerSpec(kind, crawlerSpec, g.spec.GroupBy)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("%s - %s", pluginName, err))
 				continue
@@ -347,7 +356,7 @@ func New(spec Config, workDir string) (*AutoDiscovery, error) {
 					errs = append(errs, fmt.Errorf("%s - %s", kind, err))
 					continue
 				}
-				g.crawlers = append(g.crawlers, crawlerEntry{kind: pluginName, crawler: crawler, variant: v.variant})
+				g.crawlers = append(g.crawlers, crawlerEntry{kind: pluginName, crawler: crawler, variant: v.variant, postCommand: postCommand})
 			}
 		} else {
 			log.Infof("Crawler of type %q is not supported", kind)
@@ -393,9 +402,10 @@ func (g *AutoDiscovery) Run(ctx context.Context) ([]CrawlerResult, error) {
 		log.Printf("Manifest detected: %d\n", len(discoveredManifests))
 
 		results = append(results, CrawlerResult{
-			Kind:      entry.kind,
-			Manifests: discoveredManifests,
-			Variant:   entry.variant,
+			Kind:        entry.kind,
+			Manifests:   discoveredManifests,
+			Variant:     entry.variant,
+			PostCommand: entry.postCommand,
 		})
 
 		span.End()

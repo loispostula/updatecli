@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/updatecli/updatecli/pkg/core/config"
@@ -164,6 +165,10 @@ func (e *Engine) LoadAutoDiscovery(ctx context.Context, defaultEnabled bool) err
 			variant := crawlerResult.Variant
 			groupBy := variant.GroupBy
 
+			// postCommandGroups holds, by pipeline ID, the pipelines the crawler "postcommand" runs after.
+			postCommandGroups := map[string]*postCommandGroup{}
+			var postCommandOrder []string
+
 			for i := range crawlerResult.Manifests {
 				manifest := config.Spec{}
 
@@ -320,6 +325,16 @@ func (e *Engine) LoadAutoDiscovery(ctx context.Context, defaultEnabled bool) err
 				if err == nil {
 					e.Pipelines = append(e.Pipelines, &newPipeline)
 					e.configurations = append(e.configurations, &newConfig)
+
+					if crawlerResult.PostCommand != nil {
+						group, ok := postCommandGroups[manifest.PipelineID]
+						if !ok {
+							group = &postCommandGroup{spec: manifest}
+							postCommandGroups[manifest.PipelineID] = group
+							postCommandOrder = append(postCommandOrder, manifest.PipelineID)
+						}
+						group.pipelines = append(group.pipelines, &newPipeline)
+					}
 				} else {
 					e.Pipelines[id].Report.Result = result.FAILURE
 					// don't initially fail as init. of the pipeline still fails even with a successful validation
@@ -334,6 +349,37 @@ func (e *Engine) LoadAutoDiscovery(ctx context.Context, defaultEnabled bool) err
 						log.Errorf("%v", errs[i])
 					}
 				}
+			}
+
+			for _, pipelineID := range postCommandOrder {
+				group := postCommandGroups[pipelineID]
+
+				name := group.spec.Name
+				if groupBy == autodiscovery.GROUPBYALL || groupBy == "" {
+					name = strings.TrimSpace(groupedActionTitle() + " " + variantTitleSuffix(crawlerResult.Kind, variant))
+				}
+
+				newConfig := config.Config{
+					Spec: postCommandManifest(group.spec, crawlerResult.PostCommand, p.Config.Spec.AutoDiscovery.ScmId, name+" (post command)"),
+				}
+				newConfig.SetBaseDir(workDir)
+				newConfig.SetManifestID(fmt.Sprintf("%s/autodiscovery/%s/postcommand/%s",
+					p.Config.ManifestID(),
+					crawlerResult.Kind,
+					pipelineID,
+				))
+
+				newPipeline := pipeline.Pipeline{}
+				if err := newPipeline.Init(&newConfig, e.Options.Pipeline); err != nil {
+					e.Pipelines[id].Report.Result = result.FAILURE
+					log.Errorf("%q - %s", newConfig.Spec.Name, err)
+					continue
+				}
+				newPipeline.CrawlerKind = crawlerResult.Kind
+				newPipeline.PostCommandOf = group.pipelines
+
+				e.Pipelines = append(e.Pipelines, &newPipeline)
+				e.configurations = append(e.configurations, &newConfig)
 			}
 		}
 
