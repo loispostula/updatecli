@@ -360,7 +360,7 @@ func (e *Engine) LoadAutoDiscovery(ctx context.Context, defaultEnabled bool) err
 				}
 
 				newConfig := config.Config{
-					Spec: postCommandManifest(*group, crawlerResult.PostCommand, p.Config.Spec.AutoDiscovery.ScmId, postCommandName(name)),
+					Spec: postCommandManifest(group.spec, crawlerResult.PostCommand, p.Config.Spec.AutoDiscovery.ScmId, name+" (post command)"),
 				}
 				newConfig.SetBaseDir(workDir)
 				newConfig.SetManifestID(fmt.Sprintf("%s/autodiscovery/%s/postcommand/%s",

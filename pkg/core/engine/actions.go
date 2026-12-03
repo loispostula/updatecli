@@ -21,8 +21,7 @@ func (e *Engine) runActions(ctx context.Context) error {
 		pipeline := e.Pipelines[id]
 		// A pipeline rejected because its scm failed to clone, or waiting for an earlier version filter,
 		// never ran, so it must not publish or merge anything.
-		// An idle "postcommand" pipeline shares its action with the pipelines it follows, which handle it.
-		if len(pipeline.Actions) > 0 && !e.skipsActions(pipeline) && !pipeline.PostCommandIdle {
+		if len(pipeline.Actions) > 0 && !e.skipsActions(pipeline) {
 			stopCapture := pipeline.CaptureConsoleOutput()
 			if err := pipeline.RunActions(ctx); err != nil {
 				errs = append(errs, err.Error())
@@ -39,7 +38,7 @@ func (e *Engine) runActions(ctx context.Context) error {
 
 	for id := range e.Pipelines {
 		pipeline := e.Pipelines[id]
-		if len(pipeline.Actions) > 0 && !e.skipsActions(pipeline) && !pipeline.PostCommandIdle {
+		if len(pipeline.Actions) > 0 && !e.skipsActions(pipeline) {
 			stopCapture := pipeline.CaptureConsoleOutput()
 			if err := pipeline.RunCleanActions(ctx, handled); err != nil {
 				errs = append(errs, "cleaning: "+err.Error())

@@ -1,15 +1,12 @@
 package engine
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/updatecli/updatecli/pkg/core/config"
-	"github.com/updatecli/updatecli/pkg/core/log"
 	"github.com/updatecli/updatecli/pkg/core/pipeline"
 	"github.com/updatecli/updatecli/pkg/core/pipeline/resource"
 	"github.com/updatecli/updatecli/pkg/core/pipeline/target"
-	"github.com/updatecli/updatecli/pkg/core/result"
 )
 
 const postCommandTargetID = "postcommand"
@@ -21,11 +18,9 @@ type postCommandGroup struct {
 	pipelines []*pipeline.Pipeline
 }
 
-// postCommandManifest returns the manifest running postCommand after the pipelines of group,
+// postCommandManifest returns the manifest running postCommand after the pipelines generated from spec,
 // with the same pipeline ID, scms and actions, so it commits to their working branch and pull request.
-func postCommandManifest(group postCommandGroup, postCommand any, scmID, name string) config.Spec {
-	spec := group.spec
-
+func postCommandManifest(spec config.Spec, postCommand any, scmID, name string) config.Spec {
 	return config.Spec{
 		Name:       name,
 		ID:         spec.ID,
@@ -48,35 +43,6 @@ func postCommandManifest(group postCommandGroup, postCommand any, scmID, name st
 	}
 }
 
-// postCommandSkipReason returns why a "postcommand" pipeline must not run,
-// or an empty string when one of the pipelines it runs after changed something.
-func postCommandSkipReason(p *pipeline.Pipeline) string {
-	if p.PostCommandOf == nil {
-		return ""
-	}
-
-	for _, earlier := range p.PostCommandOf {
-		if earlier.Report.Result == result.ATTENTION || hasChangedTarget(earlier) {
-			return ""
-		}
-	}
-
-	return "none of the pipelines it runs after changed anything"
-}
-
-// skipPostCommandPipeline leaves an idle "postcommand" pipeline and its targets skipped, with the reason in each target report.
-func skipPostCommandPipeline(p *pipeline.Pipeline, reason string) {
-	log.Infof("%s Skipping pipeline %q: %s", result.SKIPPED, p.Name, reason)
-
-	p.Report.Result = result.SKIPPED
-	p.PostCommandIdle = true
-	for id := range p.Targets {
-		if p.Targets[id].Result != nil {
-			p.Targets[id].Result.Description = reason
-		}
-	}
-}
-
 // addPostCommandDependencies makes each "postcommand" pipeline run after the pipelines it follows.
 func addPostCommandDependencies(pipelines []*pipeline.Pipeline, successors [][]int, indegree []int) {
 	for later, p := range pipelines {
@@ -89,9 +55,4 @@ func addPostCommandDependencies(pipelines []*pipeline.Pipeline, successors [][]i
 			indegree[later]++
 		}
 	}
-}
-
-// postCommandName returns the name of the pipeline running the post command of the pipelines named after first.
-func postCommandName(first string) string {
-	return fmt.Sprintf("%s (post command)", first)
 }

@@ -55,9 +55,6 @@ type Pipeline struct {
 	// PostCommandOf lists the pipelines an autodiscovery "postcommand" pipeline runs after.
 	// It's nil for every other pipeline.
 	PostCommandOf []*Pipeline
-	// PostCommandIdle is set when a "postcommand" pipeline was skipped during this run,
-	// as none of the pipelines it runs after changed anything.
-	PostCommandIdle bool
 	// SourceCache is a shared in-memory cache for source execution results,
 	// injected by the engine before the pipeline runs.
 	SourceCache *cache.SourceCache

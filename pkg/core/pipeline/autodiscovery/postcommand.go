@@ -20,8 +20,7 @@ type PostCommandSpec struct {
 	//   * it accepts the settings of a "shell" target, such as "command", "environments" and "changedif".
 	//   * it runs once per pull request: once per crawler run with "groupby: all" or in a group,
 	//     and once per dependency with "groupby: individual".
-	//   * it only runs when one of those pipelines changed something during the same Updatecli run,
-	//     so a pull request already up to date doesn't run it again.
+	//   * it runs on every Updatecli run, so it must change nothing when the files are already up to date.
 	//   * it runs in the repository directory of the autodiscovery scm, or in the autodiscovery
 	//     working directory without one.
 	//   * as with any "shell" target, "DRY_RUN" is set to "true" during "diff", where the command must change nothing.
