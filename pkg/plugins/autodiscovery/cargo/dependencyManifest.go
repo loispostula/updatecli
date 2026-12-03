@@ -14,7 +14,7 @@ sources:
     name: '{{ .SourceName }}'
     kind: 'cargopackage'
     spec:
-      package: '{{ .DependencyName }}'
+      package: '{{ .PackageName }}'
       versionfilter:
         kind: '{{ .SourceVersionFilterKind }}'
         pattern: '{{ .SourceVersionFilterPattern }}'
@@ -63,9 +63,9 @@ targets:
         if [ "$DRY_RUN" = "true" ]; then
           ARGS="--dry-run"
         fi
-        cargo upgrade $ARGS --manifest-path {{ .CargoFile }} --package {{ .DependencyName }}@{{"{{"}} source "{{ .SourceID }}" {{"}}"}}
+        cargo upgrade $ARGS --manifest-path {{ .CargoFile }} --package {{ .PackageName }}@{{"{{"}} source "{{ .SourceID }}" {{"}}"}}
 {{- if .CargoLockFile }}
-        cargo update $ARGS --manifest-path {{ .CargoFile }} {{ .DependencyName }}@{{"{{"}} source "{{ .SourceID }}" {{"}}"}} --precise {{"{{"}} source "{{ .SourceID }}" {{"}}"}}
+        cargo update $ARGS --manifest-path {{ .CargoFile }} {{ .PackageName }}@{{"{{"}} source "{{ .SourceID }}" {{"}}"}} --precise {{"{{"}} source "{{ .SourceID }}" {{"}}"}}
 {{- end }}
       changedif:
         kind: file/checksum
@@ -98,7 +98,7 @@ targets:
         if [ "$DRY_RUN" = "true" ]; then
           ARGS="--dry-run"
         fi
-        cargo update $ARGS --manifest-path {{ .CargoFile }} {{ .DependencyName }}@{{"{{"}} source "{{ .SourceID }}" {{"}}"}} --precise {{"{{"}} source "{{ .SourceID }}" {{"}}"}}
+        cargo update $ARGS --manifest-path {{ .CargoFile }} {{ .PackageName }}@{{"{{"}} source "{{ .SourceID }}" {{"}}"}} --precise {{"{{"}} source "{{ .SourceID }}" {{"}}"}}
       changedif:
         kind: file/checksum
         spec:
