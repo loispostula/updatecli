@@ -199,6 +199,27 @@ func TestExpandCrawlerSpec(t *testing.T) {
 			},
 		},
 		{
+			name: "cargo tracks set an age",
+			kind: "cargo",
+			spec: map[string]any{
+				"tracks": []any{
+					map[string]any{"name": "minor", "versionfilter": minorFilter, "age": map[string]any{"minimum": "7d"}},
+					map[string]any{"name": "major", "versionfilter": majorFilter, "age": map[string]any{"minimum": "30d"}},
+				},
+			},
+			groupBy: GROUPBYINDIVIDUAL,
+			expected: []crawlerVariant{
+				{
+					spec:    map[string]any{"versionfilter": minorFilter, "age": map[string]any{"minimum": "7d"}},
+					variant: Variant{Track: "minor", Rank: 0, GroupBy: GROUPBYINDIVIDUAL},
+				},
+				{
+					spec:    map[string]any{"versionfilter": majorFilter, "age": map[string]any{"minimum": "30d"}},
+					variant: Variant{Track: "major", Rank: 1, GroupBy: GROUPBYINDIVIDUAL},
+				},
+			},
+		},
+		{
 			name:    "a track setting can't also be set on the crawler",
 			kind:    "golang",
 			spec:    map[string]any{"versionFilter": map[string]any{"kind": "semver"}, "tracks": []any{minor}},
@@ -517,7 +538,7 @@ func TestCrawlerSupports(t *testing.T) {
 		assert.Truef(t, crawlerSupports(kind, versionFilterKey), "crawler %q should support %q", kind, versionFilterKey)
 	}
 
-	for _, kind := range []string{"golang", "npm", "maven", "githubaction"} {
+	for _, kind := range []string{"golang", "npm", "maven", "githubaction", "pyproject", "cargo"} {
 		assert.Truef(t, crawlerSupports(kind, ageKey), "crawler %q should support %q", kind, ageKey)
 	}
 
@@ -542,6 +563,7 @@ func TestCrawlerSchemasOfferAgeOnlyWhenSupported(t *testing.T) {
 	}
 
 	assert.Contains(t, trackProperties("golang"), ageKey)
+	assert.Contains(t, trackProperties("cargo"), ageKey)
 	assert.NotContains(t, trackProperties("helm"), ageKey)
 	assert.Contains(t, trackProperties("helm"), versionFilterKey)
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/updatecli/updatecli/pkg/core/httpclient"
 	"github.com/updatecli/updatecli/pkg/core/log"
 	"github.com/updatecli/updatecli/pkg/core/result"
+	"github.com/updatecli/updatecli/pkg/plugins/utils/age"
 	"github.com/updatecli/updatecli/pkg/plugins/utils/version"
 )
 
@@ -43,6 +44,8 @@ type PackageVersion struct {
 	Num     string `json:"num,omitempty"`
 	Version string `json:"vers,omitempty"`
 	Yanked  bool   `json:"yanked"`
+	// CreatedAt is the release date reported by the crates.io API, registry indexes don't report any
+	CreatedAt string `json:"created_at,omitempty"`
 }
 
 type PackageCrate struct {
@@ -87,6 +90,10 @@ func New(spec interface{}, isSCM bool) (*CargoPackage, error) {
 		return nil, err
 	}
 
+	if err := newSpec.Age.Validate(); err != nil {
+		return nil, fmt.Errorf("wrong age spec: %w", err)
+	}
+
 	webClient := httpclient.NewThrottledRetryClient(1*time.Second, 1)
 	newResource := &CargoPackage{
 		spec:          newSpec,
@@ -116,19 +123,57 @@ func (cp *CargoPackage) getVersions(ctx context.Context) (v string, versions []s
 		return "", nil, err
 	}
 
+	var publishedVersions []string
+	publishDates := map[string]string{}
 	for _, value := range cp.packageData.Versions {
 		if !value.Yanked {
-			versions = append(versions, value.Num)
+			publishedVersions = append(publishedVersions, value.Num)
+			publishDates[value.Num] = value.CreatedAt
 		}
 	}
 
-	if len(versions) == 0 {
+	if len(publishedVersions) == 0 {
 		// No versions found
-		return "", versions, nil
+		return "", publishedVersions, nil
 	}
+
+	// Discard the versions published outside of the age window, if any is defined.
+	versions = filterVersionsByAge(publishedVersions, publishDates, cp.spec.Age)
+
+	// dated holds the published versions whose release date is known, when an age filter is defined
+	var dated []string
+	if !cp.spec.Age.IsZero() {
+		dated = datedVersions(publishedVersions, publishDates)
+		sort.Strings(dated)
+	}
+
+	/*
+		A registry reporting no release date for any version, such as a registry index, can't
+		apply the age filter, which discarded every version. Like a cooldown, it skips rather
+		than fails, as the cargo autodiscovery sets a minimum age by default.
+	*/
+	if !cp.spec.Age.IsZero() && len(versions) == 0 && len(dated) == 0 {
+		log.Warningf("the registry reports no release date for the cargo package %q, so the age filter can't be applied: remove it for this registry", cp.spec.Package)
+		return "", versions, fmt.Errorf("%w for the cargo package %q: the registry reports no release date", age.ErrNoVersionMatchingAge, cp.spec.Package)
+	}
+
 	sort.Strings(versions)
-	cp.foundVersion, err = cp.versionFilter.Search(versions)
+	/*
+		Every version matching the filter may still be cooling down, which reports an age
+		hold rather than a lookup failure, so callers are expected to skip rather than to
+		fail. A filter matching no published version still fails.
+	*/
+	cp.foundVersion, err = age.Search(&cp.versionFilter, dated, versions)
 	if err != nil {
+		if errors.Is(err, age.ErrNoVersionMatchingAge) {
+			return "", versions, fmt.Errorf("%w for the cargo package %q", err, cp.spec.Package)
+		}
+
+		// While no version passes the age filter, a version the filter matches may only lack a
+		// release date, which the age filter can't check
+		if !cp.spec.Age.IsZero() && len(versions) == 0 && age.MatchesUndated(&cp.versionFilter, publishedVersions, dated) {
+			return "", versions, fmt.Errorf("%w for the cargo package %q: the registry reports no release date for the versions matching %q", age.ErrNoVersionMatchingAge, cp.spec.Package, cp.versionFilter.Pattern)
+		}
 		return "", nil, err
 	}
 
@@ -239,5 +284,6 @@ func (cp *CargoPackage) ReportConfig() interface{} {
 		Registry: cp.spec.Registry,
 		Package:  cp.spec.Package,
 		Version:  cp.spec.Version,
+		Age:      cp.spec.Age,
 	}
 }

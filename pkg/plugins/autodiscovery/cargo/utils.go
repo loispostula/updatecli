@@ -15,6 +15,12 @@ import (
 	"github.com/updatecli/updatecli/pkg/plugins/utils/pathresolver"
 )
 
+// defaultMinimumReleaseAge defines how long a release must have been published before
+// Updatecli suggests it. It reduces the exposure to malicious or broken releases that get
+// yanked shortly after. As with PyPI, crates.io lets a release be yanked at any time, so
+// detection time is what matters.
+const defaultMinimumReleaseAge = "7d"
+
 func isCargoUpgradeAvailable() bool {
 	return exec.Command("cargo", "upgrade", "--version").Run() == nil
 }

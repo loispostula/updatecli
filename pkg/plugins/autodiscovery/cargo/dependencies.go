@@ -8,6 +8,7 @@ import (
 	"sort"
 	"text/template"
 
+	"github.com/updatecli/updatecli/pkg/plugins/utils/age"
 	"github.com/updatecli/updatecli/pkg/plugins/utils/cargo"
 	"github.com/updatecli/updatecli/pkg/plugins/utils/version"
 
@@ -48,7 +49,7 @@ func (c Cargo) generateManifest(
 ) (bytes.Buffer, error) {
 	manifest := bytes.Buffer{}
 
-	tmpl, err := template.New("manifest").Parse(dependencyManifest)
+	tmpl, err := template.New("manifest").Parse(age.ManifestTemplate + dependencyManifest)
 	if err != nil {
 		log.Errorln(err)
 		return manifest, err
@@ -78,6 +79,12 @@ func (c Cargo) generateManifest(
 		}
 	}
 
+	ageFilter := c.ageFilter
+	if dependency.Registry != "" && c.defaultAge {
+		// Private registries may not report release dates, which an age filter needs
+		ageFilter = age.AutodiscoverySpec{}
+	}
+
 	filter := c.spec.VersionFilter
 	if c.spec.VersionFilter.IsZero() {
 		filter.Kind = version.SEMVERVERSIONKIND
@@ -93,12 +100,17 @@ func (c Cargo) generateManifest(
 
 		if isStrictSemver(dependency.Version) {
 
-			sourceVersionFilterPattern, err = c.versionFilter.GreaterThanPattern(dependency.Version)
+			sourceVersionFilterPattern, err = ageFilter.GreaterThanPattern(&c.versionFilter, dependency.Version)
 			if err != nil {
 				log.Debugf("building version filter pattern: %s", err)
 				sourceVersionFilterPattern = "*"
 			}
 		}
+	}
+
+	// With "*", a source whose newest releases are too recent would fall back to an older one
+	if filter.Kind == version.SEMVERVERSIONKIND && filter.Pattern == "*" && ageFilter.NeverDowngrade() {
+		sourceVersionFilterPattern = version.BoundPattern(sourceVersionFilterPattern, dependency.Version)
 	}
 
 	cargoFile, err := filepath.Rel(c.rootDir, crate.CargoFile)
@@ -132,6 +144,7 @@ func (c Cargo) generateManifest(
 		SourceVersionFilterKind    string
 		SourceVersionFilterPattern string
 		SourceVersionFilterRegex   string
+		SourceAge                  age.Spec
 		ExistingSourceID           string
 		ExistingSourceName         string
 		ExistingSourceKey          string
@@ -160,6 +173,7 @@ func (c Cargo) generateManifest(
 		SourceVersionFilterKind:    sourceVersionFilterKind,
 		SourceVersionFilterPattern: sourceVersionFilterPattern,
 		SourceVersionFilterRegex:   sourceVersionFilterRegex,
+		SourceAge:                  ageFilter.Spec,
 		ExistingSourceID:           fmt.Sprintf("%s-current-version", dependency.Name),
 		ExistingSourceKey:          existingSourceKey,
 		ExistingSourceName:         fmt.Sprintf("Get current %q crate version", dependency.Name),
